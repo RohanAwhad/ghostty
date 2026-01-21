@@ -254,6 +254,27 @@ class AppDelegate: NSObject,
             name: Ghostty.Notification.ghosttyNewTab,
             object: nil)
 
+        // IPC: Listen for new_window requests from CLI via distributed notifications
+        #if DEBUG
+        let ipcNotificationName = "com.mitchellh.ghostty-debug.ipc.new_window"
+        #else
+        let ipcNotificationName = "com.mitchellh.ghostty.ipc.new_window"
+        #endif
+
+        DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name(ipcNotificationName),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self else { return }
+
+            // Create new window
+            _ = TerminalController.newWindow(self.ghostty, withBaseConfig: nil)
+
+            // Activate the app and bring to front
+            NSApp.activate(ignoringOtherApps: true)
+        }
+
         // Configure user notifications
         let actions = [
             UNNotificationAction(identifier: Ghostty.userNotificationActionShow, title: "Show")

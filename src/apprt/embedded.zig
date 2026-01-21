@@ -333,7 +333,33 @@ pub const App = struct {
         _: apprt.ipc.Action.Value(action),
     ) (Allocator.Error || std.posix.WriteError || apprt.ipc.Errors)!bool {
         switch (action) {
-            .new_window => return false,
+            .new_window => {
+                if (comptime builtin.os.tag == .macos) {
+                    const macos = @import("macos");
+                    const center = macos.c.CFNotificationCenterGetDistributedCenter();
+                    // Use app ID pattern for notification name
+                    const notification_name = switch (builtin.mode) {
+                        .Debug, .ReleaseSafe => "com.mitchellh.ghostty-debug.ipc.new_window",
+                        .ReleaseFast, .ReleaseSmall => "com.mitchellh.ghostty.ipc.new_window",
+                    };
+                    const name = macos.c.CFStringCreateWithCString(
+                        null,
+                        notification_name,
+                        macos.c.kCFStringEncodingUTF8,
+                    );
+                    defer macos.c.CFRelease(name);
+
+                    macos.c.CFNotificationCenterPostNotificationWithOptions(
+                        center,
+                        name,
+                        null, // object
+                        null, // userInfo
+                        macos.c.kCFNotificationDeliverImmediately | macos.c.kCFNotificationPostToAllSessions,
+                    );
+                    return true;
+                }
+                return false;
+            },
         }
     }
 };
